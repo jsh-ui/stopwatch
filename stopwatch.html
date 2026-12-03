@@ -468,6 +468,7 @@
       s.label.visible = true;
       return s.info;                       // 멈춘 달팽이 (이름·색)
     },
+    allFrozen() { return snails.every(s => s.frozen); },
     start() { started = true; },
     reset() { newRun(); },
   };
@@ -679,6 +680,8 @@
     lapSnails.push(who);
     lastLapTotal = t;
     renderLaps();
+    // 마지막 달팽이까지 멈추면 스탑워치도 멈춤
+    if (window.snailRace && window.snailRace.allFrozen()) toggle();
   }
 
   function reset() {
