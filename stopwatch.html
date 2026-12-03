@@ -92,6 +92,15 @@
   li .total { color: var(--muted); font-size: 14px; margin-left: auto; margin-right: 16px; }
   li.best  { color: var(--best); }
   li.worst { color: var(--worst); }
+  li .dot {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    margin-right: 8px;
+    border: 2px solid;
+    border-radius: 50%;
+    vertical-align: -1px;
+  }
   .tag {
     position: fixed;
     z-index: 3;
@@ -126,10 +135,10 @@
 <div class="wrap">
   <div class="display" id="display">00:00<span class="ms">.00</span></div>
   <div class="buttons">
-    <button id="lap" disabled>기다려</button>
+    <button id="lap" disabled>멈춤</button>
     <button id="toggle" class="start">출발</button>
   </div>
-  <div class="hint">Space: 출발/정지 · L: 기다려 · R: 리셋</div>
+  <div class="hint">Space: 출발/정지 · L: 멈춤 · R: 리셋</div>
   <ul id="laps"></ul>
 </div>
 
@@ -445,11 +454,11 @@
     });
   }
 
-  // 스탑워치의 '기다려'에서 호출: 아직 달리는 달팽이 하나를 골라 멈추고 시간을 띄움
+  // 스탑워치의 '멈춤'에서 호출: 아직 달리는 달팽이 하나를 골라 멈추고 시간을 띄움
   window.snailRace = {
     freezeRandom(text) {
       const free = snails.filter(s => !s.frozen);
-      if (!free.length) return;
+      if (!free.length) return null;
       // 가장 뒤처진(늦게 가는) 달팽이부터 멈춤. 위치가 같으면 그중 랜덤
       const last = Math.min(...free.map(s => s.x));
       const pool = free.filter(s => s.x - last < 0.01);
@@ -457,6 +466,7 @@
       s.frozen = true;
       setLabel(s, text);
       s.label.visible = true;
+      return s.info;                       // 멈춘 달팽이 (이름·색)
     },
     start() { started = true; },
     reset() { newRun(); },
@@ -596,6 +606,7 @@
   let startTime = 0;
   let elapsed = 0;
   let laps = [];
+  let lapSnails = [];   // 각 기록에서 멈춘 달팽이(이름·색)
   let lastLapTotal = 0;
   let rafId = null;
 
@@ -627,7 +638,9 @@
       if (d === min) li.className = 'best';
       else if (d === max) li.className = 'worst';
       const t = format(d), tt = format(total);
-      li.innerHTML = '<span>기다려 ' + (i + 1) + '</span>' +
+      const who = lapSnails[i];
+      const name = who ? '<i class="dot" style="background:' + who.shell + ';border-color:' + who.line + '"></i>' + who.name + ' 멈춤' : '멈춤';
+      li.innerHTML = '<span>' + name + '</span>' +
         '<span class="total">' + tt.main + tt.ms + '</span>' +
         '<span>' + t.main + t.ms + '</span>';
       return li;
@@ -638,7 +651,7 @@
   function updateButtons() {
     toggleBtn.textContent = running ? '정지' : '출발';
     toggleBtn.className = running ? 'stop' : 'start';
-    lapBtn.textContent = running || elapsed === 0 ? '기다려' : '리셋';
+    lapBtn.textContent = running || elapsed === 0 ? '멈춤' : '리셋';
     lapBtn.disabled = !running && elapsed === 0;
   }
 
@@ -660,16 +673,17 @@
   function lap() {
     if (!running) return;
     const t = now();
+    const f = format(t);
+    const who = window.snailRace ? window.snailRace.freezeRandom(f.main + f.ms) : null;
     laps.push(t - lastLapTotal);
+    lapSnails.push(who);
     lastLapTotal = t;
     renderLaps();
-    const f = format(t);
-    if (window.snailRace) window.snailRace.freezeRandom(f.main + f.ms);
   }
 
   function reset() {
     if (running) return;
-    elapsed = 0; laps = []; lastLapTotal = 0;
+    elapsed = 0; laps = []; lapSnails = []; lastLapTotal = 0;
     if (window.snailRace) window.snailRace.reset();   // 멈춘 달팽이들 다시 출발
     render(); renderLaps(); updateButtons();
   }
